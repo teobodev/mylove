@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Two Midnights, One Sky</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <canvas id="fx"></canvas>
+
+  <header id="clocks" class="clocks">
+    <div><small>Korea · me</small><b id="clockKr">--:--</b></div>
+    <span>♥</span>
+    <div><small>Uzbekistan · you</small><b id="clockUz">--:--</b></div>
+  </header>
+
+  <p id="title" class="text title" aria-live="polite"></p>
+  <p id="caption" class="text caption" aria-live="polite"></p>
+  <span id="labelUz" class="city">Uzbekistan</span>
+  <span id="labelKr" class="city">Korea</span>
+
+  <main id="panel" class="panel">
+    <p id="count" class="count"></p>
+    <div id="stars" class="stars"></div>
+    <button id="open" class="btn big" type="button" hidden>Open your midnight ❤️</button>
+  </main>
+
+  <button id="hug" class="hug" type="button" hidden>Hold to hug me</button>
+  <div id="ask" class="ask" hidden>
+    <button id="yes" class="btn big" type="button">Yes ❤️</button>
+    <button id="no" class="btn" type="button">No</button>
+  </div>
+
+  <nav class="bar">
+    <button id="sound" class="btn" type="button">♪ Sound off</button>
+    <button id="again" class="btn" type="button" hidden>↻ Again</button>
+  </nav>
+
+  <script src="config.js"></script>
+  <script src="his-photo.js"></script>
+  <script src="her-photo.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

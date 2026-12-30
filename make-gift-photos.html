@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gift photos</title>
+<style>
+  body { font: 18px Georgia, serif; background: #120810; color: #fbeff2; max-width: 600px; margin: auto; padding: 20px; }
+  section { border: 1px solid #553344; border-radius: 14px; padding: 12px; margin: 14px 0; }
+  h2 { font-size: 1.1rem; margin: 0 0 8px; }
+  img { height: 80px; margin: 4px; border-radius: 6px; }
+  button { font: inherit; padding: 9px 18px; border-radius: 99px; border: 0; cursor: pointer; }
+  #save { background: #ff8fa8; width: 100%; }
+</style>
+<body>
+<h1>Gift photos</h1>
+<p>Add photos to each place, then press Save. JPG, PNG or WEBP.</p>
+<div id="slots"></div>
+<button id="save" type="button">Save gift-photos.js</button>
+<p id="msg" role="status"></p>
+<script src="gift-photos.js"></script>
+<script>
+const SLOTS = [['gift1', 'Gift 1 (the hug)'], ['gift2', 'Gift 2 (the dinner)'], ['gift3', 'Gift 3 (the video call)'],
+  ['puzzle', 'Picture puzzle (first photo is used)'], ['final', 'Final surprise (slideshow)']];
+const data = Object.assign({}, window.GIFT_PHOTOS);
+const msg = document.getElementById('msg');
+
+function shrink(file) {
+  return new Promise((done, fail) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, 1200 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      done(c.toDataURL('image/jpeg', 0.86));
+    };
+    img.onerror = () => fail(new Error(file.name));
+    img.src = url;
+  });
+}
+
+for (const [key, label] of SLOTS) {
+  data[key] = data[key] || [];
+  const box = document.createElement('section');
+  box.innerHTML = `<h2>${label}</h2><input type="file" multiple accept="image/jpeg,image/png,image/webp" aria-label="${label}"><div></div><button type="button">Clear</button>`;
+  const [input, thumbs, clear] = [box.querySelector('input'), box.querySelector('div'), box.querySelector('button')];
+  const draw = () => thumbs.replaceChildren(...data[key].map((src) => Object.assign(new Image(), { src, alt: '' })));
+  input.onchange = async () => {
+    const failed = [];
+    msg.textContent = 'Adding…';
+    for (const file of input.files) {
+      try { data[key].push(await shrink(file)); } catch (e) { failed.push(e.message); }
+    }
+    input.value = '';
+    msg.textContent = failed.length ? `Could not open: ${failed.join(', ')}. Save them as JPG and try again.` : 'Added. Press Save when you are done.';
+    draw();
+  };
+  clear.onclick = () => { data[key] = []; draw(); };
+  draw();
+  document.getElementById('slots').append(box);
+}
+
+document.getElementById('save').onclick = () => {
+  const a = document.createElement('a');
+  const text = `window.GIFT_PHOTOS = ${JSON.stringify(data)};\n`;
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/javascript' }));
+  a.download = 'gift-photos.js';
+  a.click();
+  msg.textContent = `Saved (${(text.length / 1048576).toFixed(1)} MB). Move gift-photos.js into the project folder and replace the old one.`;
+};
+</script>
+</body>
+</html>

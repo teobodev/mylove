@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add her photo</title>
+<body style="font:18px Georgia,serif;background:#120810;color:#fbeff2;text-align:center;padding:30px">
+<h1>Add her photo</h1>
+<p>Choose a clear JPG, PNG or WEBP photo with her face close.</p>
+<input id="f" type="file" accept="image/jpeg,image/png,image/webp">
+<p id="msg" role="status"></p>
+<img id="img" alt="" style="max-width:260px">
+<script>
+const msg = document.getElementById('msg');
+document.getElementById('f').onchange = (ev) => {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const url = URL.createObjectURL(file), img = new Image();
+  img.onerror = () => { msg.textContent = 'That file could not be opened. Try a JPG.'; };
+  img.onload = () => {
+    const k = Math.min(1, 2000 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const data = c.toDataURL('image/jpeg', 0.96);
+    document.getElementById('img').src = data;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([`window.HER_PHOTO = '${data}';\n`], { type: 'text/javascript' }));
+    a.download = 'her-photo.js';
+    a.click();
+    msg.textContent = 'Downloaded her-photo.js. Move it into the project folder and replace the old one.';
+  };
+  img.src = url;
+};
+</script>
+</body>
+</html>

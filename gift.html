@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A gift for you 🎁</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: #02020a; }
+  [hidden] { display: none !important; }
+  body { min-height: 100vh; background: radial-gradient(circle at 50% 30%, #2a0f2c, #02020a 70%) fixed; color: #fbeff2;
+    font-family: "Iowan Old Style", Georgia, serif; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px 16px 30px; }
+  h1 { font-weight: 400; font-style: italic; font-size: 1.5rem; }
+  #dots { letter-spacing: 8px; color: #ffd7a8; }
+  #box { width: min(100%, 440px); height: 42vh; min-height: 250px; border: 0; background: none; cursor: pointer; }
+  #box canvas { width: 100%; height: 100%; display: block; }
+  #box.fallback { font-size: 120px; }
+  .card { width: min(100%, 420px); padding: 22px 18px; border-radius: 20px; background: rgba(30,10,26,.9); border: 1px solid rgba(255,215,168,.35);
+    box-shadow: 0 0 40px rgba(255,143,168,.25); display: flex; flex-direction: column; align-items: center; gap: 14px; animation: pop .6s ease; }
+  .card p { font-size: 1.25rem; line-height: 1.4; }
+  button, input { font: 1.1rem "Iowan Old Style", Georgia, serif; }
+  .btn { padding: 11px 24px; border: 0; border-radius: 99px; color: #2a0a14; background: linear-gradient(100deg,#ff8fa8,#ffd7a8); cursor: pointer; }
+  .plain { background: none; border: 0; color: #c9aebc; text-decoration: underline; cursor: pointer; }
+  input { width: 100%; padding: 11px; border-radius: 12px; border: 1px solid #ff8fa8; background: #120810; color: #fff; text-align: center; }
+  .letters { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; min-height: 48px; }
+  .letters button { width: 46px; height: 46px; border-radius: 10px; border: 1px solid #ffd7a8; background: #241021; color: #fff; cursor: pointer; }
+  .letters button:disabled { opacity: .25; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; width: min(100%, 300px); }
+  .tiles button { aspect-ratio: 4 / 5; border: 2px solid transparent; background-size: 300% 300%; cursor: pointer; }
+  .tiles button.picked { border-color: #ffd7a8; transform: scale(.94); }
+  .final img, .final video { max-width: 100%; max-height: 60vh; border-radius: 14px; animation: reveal 3s ease; }
+  .heart { position: fixed; bottom: -30px; color: #ff8fa8; pointer-events: none; animation: rise 4s linear forwards; }
+  @keyframes pop { from { opacity: 0; transform: scale(.8) translateY(20px); } }
+  @keyframes reveal { from { opacity: 0; filter: blur(30px); transform: scale(1.15); } }
+  @keyframes rise { to { transform: translateY(-110vh) rotate(40deg); opacity: 0; } }
+  #mute { align-self: flex-end; font-size: .9rem; color: #fbeff2; background: rgba(20,8,20,.8); border: 1px solid rgba(255,215,168,.35); border-radius: 99px; padding: 6px 12px; cursor: pointer; }
+  .gallery { display: flex; gap: 10px; width: 100%; overflow-x: auto; scroll-snap-type: x mandatory; }
+  .gallery img { flex: 0 0 100%; min-width: 0; max-height: 46vh; object-fit: contain; scroll-snap-align: center; border-radius: 14px; }
+  .hint { font-size: .95rem !important; color: #c9aebc; }
+  .slide { position: relative; width: 100%; height: 56vh; }
+  .slide img { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; object-fit: contain; opacity: 0; transition: opacity 1.4s, transform 5s; animation: none; }
+  .slide img.on { opacity: 1; transform: scale(1.05); }
+  .shake { animation: shake .4s; }
+  @keyframes shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+</style>
+</head>
+<body>
+  <button id="mute" type="button">♪ Sound on</button>
+  <h1 id="heading">A mystery gift for you 🎁</h1>
+  <div id="dots" aria-label="Progress"></div>
+  <button id="box" type="button" aria-label="Open the gift box"></button>
+  <div id="card" class="card"><p>Tap the box.</p></div>
+
+<script src="config.js"></script>
+<script src="his-photo.js"></script>
+<script src="her-photo.js"></script>
+<script src="gift-photos.js"></script>
+<script>
+const C = window.CONFIG || {};
+// Change these in config.js (gift: { ... }). Missing items use these.
+const G = Object.assign({
+  messages: [
+    'Gift 1: one very long hug, saved for the day we meet.',
+    'Gift 2: a dinner date. You choose the place, I pay.',
+    'Gift 3: a long video call, and I will not fall asleep first.',
+  ],
+  question: 'How many hours ahead of you am I?',
+  answers: ['4', 'four', "to'rt"],
+  questionHint: 'Look at our two clocks.',
+  word: 'JONIM',
+  wordHint: 'What I call you in my New Year greeting.',
+  finalText: 'The best gift in my life is you.',
+  finalPhoto: '',
+  finalVideo: '',
+}, C.gift);
+
+const $ = (id) => document.getElementById(id);
+const card = $('card');
+let level = 0, ready = true, box3d = null;
+
+function make(tag, props = {}, ...children) {
+  const el = Object.assign(document.createElement(tag), props);
+  el.append(...children);
+  return el;
+}
+function show(...children) {
+  card.replaceChildren(...children);
+  card.style.animation = 'none'; card.offsetHeight; card.style.animation = '';
+  card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+const button = (text, onclick, cls = 'btn') => make('button', { type: 'button', className: cls, textContent: text, onclick });
+const dots = () => { $('dots').textContent = [0, 1, 2].map((i) => (i < level ? '♥' : '♡')).join(''); };
+
+function hearts(n) {
+  for (let i = 0; i < n; i++) {
+    const h = make('span', { className: 'heart', textContent: '♥' });
+    h.style.left = `${Math.random() * 96}vw`;
+    h.style.fontSize = `${12 + Math.random() * 22}px`;
+    h.style.animationDelay = `${Math.random()}s`;
+    h.onanimationend = () => h.remove();
+    document.body.append(h);
+  }
+}
+
+/* ---------- sound: background music and effects ---------- */
+const audio = (() => {
+  let ac, timer, next = 0, step = 0, muted = false, started = false;
+  let song = C.musicFile ? new Audio(C.musicFile) : null;
+  if (song) {
+    song.loop = true;
+    song.volume = 0.5;
+    song.onerror = () => { song = null; if (started) music(); };
+  }
+  const melody = [72, 76, 79, 76, 74, 77, 81, 77, 71, 74, 79, 74, 72, 76, 84, 79];
+  function tone(note, delay = 0, length = 0.5, volume = 0.12, type = 'sine') {
+    if (muted || !ac) return;
+    const o = ac.createOscillator(), g = ac.createGain(), at = ac.currentTime + delay;
+    o.type = type;
+    o.frequency.value = 440 * 2 ** ((note - 69) / 12);
+    g.gain.setValueAtTime(volume, at);
+    g.gain.exponentialRampToValueAtTime(0.001, at + length);
+    o.connect(g); g.connect(ac.destination);
+    o.start(at); o.stop(at + length);
+  }
+  function music() {
+    clearInterval(timer);
+    if (muted) return;
+    if (song) return void song.play().catch(() => {});
+    timer = setInterval(() => {
+      if (!ac || ac.state !== 'running') return;
+      next = Math.max(next, ac.currentTime);
+      while (next < ac.currentTime + 0.6) {
+        tone(melody[step++ % melody.length], next - ac.currentTime, 1.4, 0.045, 'triangle');
+        next += 0.42;
+      }
+    }, 150);
+  }
+  const notes = (list, gap, length, volume, type) => list.forEach((n, i) => tone(n, i * gap, length, volume, type));
+  return {
+    start() { // call from a tap
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!ac && AC) ac = new AC();
+      ac?.resume();
+      if (!started) { started = true; music(); }
+    },
+    toggle() {
+      muted = !muted;
+      if (muted) { clearInterval(timer); song?.pause(); } else { this.start(); music(); }
+      return muted;
+    },
+    quiet() { if (song) song.pause(); clearInterval(timer); },
+    resume: () => { if (started) music(); },
+    tap: () => notes([84], 0, 0.15, 0.08, 'triangle'),
+    open: () => { notes([48, 55], 0.08, 0.4, 0.2, 'sine'); notes([72, 76, 79, 84, 88, 91], 0.09, 0.9, 0.11); },
+    right: () => notes([76, 79, 84], 0.11, 0.6, 0.14),
+    wrong: () => notes([55, 51], 0.14, 0.3, 0.14, 'triangle'),
+    finale: () => notes([60, 64, 67, 72, 76, 79, 84, 88], 0.14, 2, 0.11),
+  };
+})();
+$('mute').onclick = () => { $('mute').textContent = audio.toggle() ? '♪ Sound off' : '♪ Sound on'; };
+
+$('box').onclick = () => {
+  if (!ready) return;
+  ready = false;
+  audio.start();
+  audio.open();
+  box3d?.open();
+  show(make('p', { textContent: '…' }));
+  setTimeout(() => { hearts(24); gift(); }, box3d ? 1400 : 200);
+};
+
+// Photos chosen in make-gift-photos.html; each place has its own list
+const P = window.GIFT_PHOTOS || {};
+const list = (name) => P[name] || [];
+function gallery(photos) {
+  if (!photos.length) return [];
+  const strip = make('div', { className: 'gallery' }, ...photos.map((src) => make('img', { src, alt: 'A memory' })));
+  return photos.length > 1 ? [strip, make('p', { className: 'hint', textContent: `Swipe to see all ${photos.length} →` })] : [strip];
+}
+
+function gift() {
+  show(...gallery(list(`gift${level + 1}`)), make('p', { textContent: G.messages[level] }),
+    button('Unlock the next gift 🔒', () => [questionPuzzle, wordPuzzle, photoPuzzle][level]()));
+}
+function solved() {
+  level++; dots(); audio.right(); hearts(16);
+  box3d?.close(level);
+  if (level === 3) return finale();
+  ready = true;
+  show(make('p', { textContent: 'You did it! A new box is waiting. Tap it.' }));
+}
+
+function questionPuzzle() {
+  const input = make('input', { autocomplete: 'off', placeholder: 'Your answer' });
+  input.setAttribute('aria-label', G.question);
+  const note = make('p');
+  const form = make('form', {}, input);
+  form.style.width = '100%';
+  const check = () => {
+    const clean = (t) => t.trim().toLowerCase().replace(/[’‘ʻ`]/g, "'");
+    if (G.answers.map(clean).includes(clean(input.value))) return solved();
+    audio.wrong();
+    note.textContent = G.questionHint;
+    input.classList.remove('shake'); input.offsetHeight; input.classList.add('shake');
+  };
+  form.onsubmit = (e) => { e.preventDefault(); check(); };
+  show(make('p', { textContent: G.question }), form, button('Check', check), note);
+}
+
+function shuffled(list) {
+  const out = [...list];
+  do {
+    for (let i = out.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [out[i], out[j]] = [out[j], out[i]]; }
+  } while (out.length > 1 && out.join() === list.join() && new Set(list).size > 1);
+  return out;
+}
+
+function wordPuzzle() {
+  const word = G.word.toUpperCase();
+  let typed = [];
+  const answer = make('p'), tiles = make('div', { className: 'letters' });
+  const draw = () => { answer.textContent = [...word].map((_, i) => typed[i] || '_').join(' '); };
+  const reset = () => { typed = []; [...tiles.children].forEach((b) => { b.disabled = false; }); draw(); };
+  shuffled([...word]).forEach((letter) => {
+    const b = button(letter, () => {
+      audio.tap(); b.disabled = true; typed.push(letter); draw();
+      if (typed.length < word.length) return;
+      if (typed.join('') === word) return solved();
+      audio.wrong();
+      answer.classList.add('shake');
+      setTimeout(() => { answer.classList.remove('shake'); reset(); }, 600);
+    }, '');
+    tiles.append(b);
+  });
+  draw();
+  show(make('p', { textContent: `Make the word. Hint: ${G.wordHint}` }), answer, tiles, button('Start again', reset, 'plain'));
+}
+
+function photoPuzzle() {
+  const source = list('puzzle')[0] || window.HER_PHOTO || window.HIS_PHOTO;
+  const order = shuffled([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  const grid = make('div', { className: 'tiles' });
+  let picked = null, done = false;
+  const draw = () => {
+    [...grid.children].forEach((tile, i) => {
+      const p = order[i];
+      tile.style.backgroundImage = `url("${source}")`;
+      tile.style.backgroundPosition = `${(p % 3) * 50}% ${Math.floor(p / 3) * 50}%`;
+      tile.classList.toggle('picked', picked === i);
+    });
+  };
+  for (let i = 0; i < 9; i++) {
+    const tile = button('', () => {
+      if (done) return;
+      audio.tap();
+      if (picked === null) picked = i;
+      else { [order[picked], order[i]] = [order[i], order[picked]]; picked = null; }
+      draw();
+      if (order.every((v, k) => v === k)) { done = true; setTimeout(solved, 500); }
+    }, '');
+    tile.setAttribute('aria-label', `Piece ${i + 1}`);
+    grid.append(tile);
+  }
+  draw();
+  // keep the photo's own shape, so it is never stretched
+  const shape = new Image();
+  shape.onload = () => {
+    const ratio = shape.width / shape.height;
+    grid.style.width = `min(100%, ${Math.min(300, Math.round(380 * ratio))}px)`;
+    [...grid.children].forEach((t) => { t.style.aspectRatio = ratio; });
+  };
+  shape.src = source;
+  const peek = make('img', { src: source, hidden: true });
+  peek.style.width = '120px';
+  show(make('p', { textContent: 'Fix the picture: tap two pieces to swap them.' }), grid,
+    button('Show me the picture', () => { peek.hidden = !peek.hidden; }, 'plain'), peek,
+    button('Too hard? Open it anyway', () => { if (!done) { done = true; solved(); } }, 'plain'));
+}
+
+function slideshow() {
+  let photos = list('final');
+  if (!photos.length) photos = [G.finalPhoto || window.HER_PHOTO || window.HIS_PHOTO];
+  const images = photos.map((src) => make('img', { src, alt: 'Your surprise' }));
+  const box = make('div', { className: 'slide' }, ...images);
+  let current = 0;
+  setTimeout(() => images[0].classList.add('on'), 100);
+  if (images.length > 1) {
+    setInterval(() => {
+      images[current].classList.remove('on');
+      current = (current + 1) % images.length;
+      images[current].classList.add('on');
+    }, 3500);
+  }
+  return box;
+}
+
+function finale() {
+  $('box').hidden = true;
+  $('heading').textContent = 'The final surprise ❤️';
+  card.classList.add('final');
+  audio.finale();
+  const text = make('p', { textContent: G.finalText });
+  if (G.finalVideo) {
+    const video = make('video', { src: G.finalVideo, controls: true, playsInline: true, autoplay: true });
+    video.onplay = () => audio.quiet();   // so your voice is heard clearly
+    video.onpause = video.onended = () => audio.resume();
+    video.onerror = () => video.replaceWith(slideshow());
+    show(video, ...(list('final').length ? [slideshow()] : []), text);
+  } else show(slideshow(), text);
+  setInterval(() => hearts(5), 900);
+}
+
+/* ---------- the 3D box ---------- */
+async function buildBox() {
+  const THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+  const holder = $('box');
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  holder.append(renderer.domElement);
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+  camera.position.set(0, 3.1, 9);
+  camera.lookAt(0, 0.6, 0);
+  const sun = new THREE.DirectionalLight(0xffffff, 2);
+  sun.position.set(3, 6, 4);
+  scene.add(sun, new THREE.HemisphereLight(0xffe6ee, 0x331133, 1.6));
+
+  const paper = new THREE.MeshStandardMaterial({ color: 0xd63b69, roughness: 0.45 });
+  const ribbon = new THREE.MeshStandardMaterial({ color: 0xffd27a, roughness: 0.3, metalness: 0.5 });
+  const mesh = (w, h, d, mat, x, y, z, parent) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z); parent.add(m); return m;
+  };
+  const gift = new THREE.Group();
+  scene.add(gift);
+  // open-topped box, so light can come out of it
+  mesh(2.4, 0.12, 2.4, paper, 0, -0.9, 0, gift);
+  for (const s of [-1, 1]) {
+    mesh(2.4, 1.8, 0.1, paper, 0, 0, s * 1.15, gift);
+    mesh(0.1, 1.8, 2.4, paper, s * 1.15, 0, 0, gift);
+    mesh(0.45, 1.82, 0.05, ribbon, 0, 0, s * 1.22, gift);
+    mesh(0.05, 1.82, 0.45, ribbon, s * 1.22, 0, 0, gift);
+  }
+  const lid = new THREE.Group();
+  gift.add(lid);
+  mesh(2.65, 0.4, 2.65, paper, 0, 0, 0, lid);
+  mesh(0.48, 0.42, 2.68, ribbon, 0, 0, 0, lid);
+  mesh(2.68, 0.43, 0.48, ribbon, 0, 0, 0, lid);
+  for (const s of [-1, 1]) {
+    const loop = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.13, 12, 28), ribbon);
+    loop.position.set(s * 0.36, 0.5, 0);
+    loop.rotation.z = s * -0.6;
+    lid.add(loop);
+  }
+  const glow = new THREE.PointLight(0xffd9a0, 0, 8);
+  glow.position.y = 0.4;
+  gift.add(glow);
+
+  const colors = [0xffd27a, 0xff6f91, 0x9ad8ff, 0xc9a0ff];
+  const confetti = Array.from({ length: 90 }, (_, i) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.13), new THREE.MeshBasicMaterial({ color: colors[i % 4], side: THREE.DoubleSide }));
+    m.visible = false; scene.add(m); return m;
+  });
+
+  let opening = false, since = 0, last = performance.now(), time = 0;
+  const resize = () => {
+    const w = holder.clientWidth, h = holder.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  };
+  new ResizeObserver(resize).observe(holder);
+  resize();
+
+  renderer.setAnimationLoop((now) => {
+    const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now; time += dt;
+    if (opening) since += dt;
+    const shake = opening && since < 0.5 ? Math.sin(since * 60) * 0.09 : 0;
+    const t = opening ? Math.min(1, Math.max(0, (since - 0.5) / 0.9)) : 0;
+    const e = 1 - (1 - t) ** 3;
+    gift.rotation.set(0, 0.6 + Math.sin(time * 0.8) * 0.25, shake);
+    gift.position.y = opening ? 0 : Math.sin(time * 2) * 0.08;
+    lid.position.set(0, 1.05 + e * 1.5, -e * 1.5);
+    lid.rotation.x = -e * 1.4;
+    glow.intensity = e * 25;
+    confetti.forEach((m, i) => {
+      const age = since - 0.55;
+      m.visible = opening && age > 0 && age < 2.5;
+      const a = i * 2.4, r = 0.6 + (i % 7) * 0.22, up = 3 + (i % 11) * 0.35;
+      m.position.set(Math.cos(a) * r * age, 0.5 + up * age - 2.6 * age * age, Math.sin(a) * r * age);
+      m.rotation.set(age * 6 + i, age * 4, i);
+    });
+    renderer.render(scene, camera);
+  });
+
+  return {
+    open() { opening = true; since = 0; },
+    close(n) { opening = false; since = 0; paper.color.set([0xd63b69, 0x6b46c9, 0x1f7a8c, 0xd63b69][n]); },
+  };
+}
+
+dots();
+buildBox().then((b) => { box3d = b; }).catch(() => { $('box').textContent = '🎁'; $('box').classList.add('fallback'); });
+</script>
+</body>
+</html>
